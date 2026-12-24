@@ -210,7 +210,7 @@ Current properties of the walk, to know when reading its results:
   nginx, airflow, kafka, prometheus, grafana, pypiserver, devpi, geneweb, reactPlus,
   gatsbyBxSidebar, csPlayerPerf, csPlayerUi, astroStarter, platform): a new leaf goes after what it
   depends on, and before =platform=. =collective/induct= (today: pltfrmDevelBecome, lcntCore, lcntBases,
-  lcntMultiMedia, emacsSrcBuild, bleeBuild, vscodeClaude).
+  lcntMultiMedia, emacsSrcBuild, bleeBuild, vscodeClaude, av).
 - *Exit status is not the verdict*: a failed Cmnd still exits 0 (=g_csMain=), and a group sbom
   carries on after a failed sub-sbom. Read the output and the =cbmProc.status= lines (both
   recorded in =AI-Outputs.org=).
@@ -290,6 +290,7 @@ Under =collective/induct/= (no units; walked last since 2026-11-13), in walk ord
 | emacsSrcBuild     | enabled   | raw platform | Emacs 31 from source, the default =emacs=   |
 | bleeBuild         | enabled   | raw platform | Blee (doom-blee3) for Emacs 31              |
 | vscodeClaude      | available | each desktop | per user: run as the VS Code user, not root |
+| av                | available | each desktop | PDF, image, audio, video dispensers         |
 
 - *pltfrmDevelBecome*, *emacsSrcBuild*, *bleeBuild* ---
   =/bisos/git/bxRepos/bisos-pip/capSpecs/py3/bin/=. emacsSrcBuild and bleeBuild point to the
@@ -302,6 +303,11 @@ Under =collective/induct/= (no units; walked last since 2026-11-13), in walk ord
   =vscodeClaude-assemble.cs= for the invoking user (pinned extensions, Claude Code's among them; the
   VS Code to Blee link; the Claude Code hooks to Blee); =-i fullCheck= reports them read-only.
   Planted 2026-11-01, the first =induct= leaf with a =cbmProc.spcs=.
+- *av* --- =/bisos/git/bxRepos/bisos-pip/av/py3/bin/av-cbs.pcs=, of type =induct=: =av-sbom.pcs= (vlc,
+  mpv, pdf-presenter-console, impressive, evince, okular, feh), then =av-assemble.cs -i toolchainCheck=
+  (also its =verifySpec=: the programs, and pygame in =/usr/bin/python3= for impressive). No bootstrap:
+  bisos.av 0.1 on PyPI predates the CBS, so the =cbsSpec= is absolute and the clone (bsip4's
+  =bxRepos-gitist.pcs=) must be installed; a bootstrap once a release carries it. Planted 2026-12-24.
 
 ** Packaged, to Be Planted
 

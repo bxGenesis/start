@@ -237,11 +237,11 @@ accomplished in other ways as well.
 
 If you already have a Rims Environment in place, you can install
 Raw-BISOS on a new physical machine using =unsitedBisosDeploy.sh= or
-=sysCharDeploy.sh=.
+=sysCharBoxDeploy.sh=.
 
 In an existing Rims Environment, you can also create new raw-BISOS VM
 images based on Debian-12 base-boxes or use existing raw-BISOS base
-boxes using =sysCharDeploy.sh=.
+boxes using =sysCharGuestMaterialize.sh=.
 
 *** What raw-bisos.sh Does
     :PROPERTIES:
@@ -381,7 +381,7 @@ Blee menus.
 
 You can further provision your Raw-BISOS system to become a
 ByStar-Service-Platform. You can initiate the provisioning process with
-the =bisos-core/bootstrap/provisionSelections/kvmHosting= Blee-Panel.
+the =bisos-core/sysChar/provisionSelections/kvmHosting= Blee-Panel.
 
 kvm, virsh, vagrant and basebox software packages will be installed.
 
@@ -565,7 +565,8 @@ accounts and groups on your system. These are:
   directories belong to this user.
 
 - bystar: :: \\
-  A login account that is by default used.
+  A login account that is by default used. Its home is /bxo/usg/bystar on a
+  Box, and /home/bystar in a docker container.
 
 - bxisoDelimiter: :: \\
   An used non-login account with the uid of 1000000. Based on their
@@ -590,7 +591,9 @@ root directories on your system. These are:
 
 - /de: :: \\
   Information related to other digital ecosystems reside under the /de
-  directory.
+  directory (/de/<ecosystem>). Two are this system's own: /de/sys, the home
+  base of its data (e.g. /de/sys/lcnt), and /de/run, the runtime base of its
+  facilities.
 
 A brief overview of the /bisos directory follows.
 

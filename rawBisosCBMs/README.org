@@ -94,31 +94,20 @@ materialized in a dedicated VM.
 
 * What a CBM Is
 
-A *capability* is a complete piece of functionality, not a software package. Three terms:
+The terms --- Capability, CBA, CBS, CBM, the CBM tree, realms, capability types, the gate
+(=available=, =enabled=, =disabled=) and CapabilityQualifiers --- are defined once, in the
+modelAndTerminology panel:
+[[file:/bisos/git/bxRepos/blee-binders/bisos-core/modelAndTerminology/_nodeBase_/fullUsagePanel-en.org::BISOS-Capability][BISOS Capabilities, CBMs and CapabilityQualifiers]].
+In short: a CBS (=<name>-cbs.pcs=, in the capability's package) declares a capability; a CBM leaf
+(=cbmProc.spcs=) points to it, gated by =cbmProc.control=.
 
-- *CBA* --- Capability Bundle /Abstraction/: the framework (=bisos.capability=).
-- *CBS* --- Capability Bundle /Specification/: one capability's declaration --- its sbom(s), its
-  systemd units, its assembly (=.internal= DNS entry and nginx vhost). A =<name>-cbs.pcs= file in the
-  capability's package.
-- *CBM* --- Capability Bundle /Materialization/: turning a CBS into installed, configured, running
-  state on this host. A CBM *leaf* in the platform's tree points at a CBS; it does not duplicate it.
+For the generic path: the leaves materialized on a RawCbm-Platform are those of =bro_rawBisos=, at
+=/bisos/platform/sys/cbm/<realm>/<capabilityType>/<capabilityName>/=. That tree is usually a
+read-only clone, so a leaf's outcome log is =/bisos/var/cbm/<leafRel>/cbmProc.status= (=cbm_status=
+prints it; since 2026-11-24, bxGenesis/base 3.1.2). Here PlatformPurpose (the =Purposes= enum:
+LinuxU, Server, Devel, Generic, ...) is to be declared, not registered; it replaced rawBisosType.
 
-Leaves live at =/bisos/platform/sys/cbm/<realm>/<capabilityType>/<capabilityName>/=:
-
-- *realm* --- who customizes it: platform, site, pals, user, collective.
-- *capability type* --- how it is delivered: =hereWeb=, =hereMail=, =rpyc=, =induct=.
-
-Each leaf holds =cbmProc.spcs= (the pointer: =capabilityName= + =cbsSpec=), =cbmProc.control= (the
-gate) and, where the CBS needs packages first, =cbmBootstrap-sbom.pcs= (pip packages into =bisos3=,
-run before each materialize). Its append-only outcome log is not in the leaf, which may be a
-read-only clone: it is =/bisos/var/cbm/<leafRel>/cbmProc.status= (=cbm_status= prints it; since
-2026-11-24, bxGenesis/base 3.1.2). The gate is:
-
-- *=enabled=* --- materialized when the tree is materialized.
-- *=available=* --- planted and visible, never materialized automatically (the initial state).
-- *=disabled=* --- skipped.
-
-Details: =bro_rawBisos/bro_rawBisosPlatform/README.org= and the =cbm-authorship= skill.
+This tree: =bro_rawBisos/bro_rawBisosPlatform/README.org=; authoring: the =cbm-authorship= skill.
 
 * The =.internal= Convention
 

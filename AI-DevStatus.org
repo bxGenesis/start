@@ -62,6 +62,11 @@ and skips the cdrom step when there is no =sources.list= (Debian 13). For =apt-g
 * Key Design Decisions
   [Non-obvious choices and their rationale]
 
+* Records Outside This Repo's Import Chain
+  - <2026-12-25> =rawBisosCBMs/README.org=: PlatformPurpose (the =Purposes= enum) replaced rawBisosType;
+    a RawCbm-Platform's purpose is Generic, in bro_rawBisosPlatform's =GAG-raw_=. Recorded in
+    modelAndTerminology, TODO 2.2: /bisos/git/bxRepos/blee-binders/bisos-core/modelAndTerminology/AI-WorkPlan.org
+
 # Local Variables:
 # eval: (setq-local toc-org-max-depth 4)
 # End:

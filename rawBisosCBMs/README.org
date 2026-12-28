@@ -193,8 +193,10 @@ Current properties of the walk, to know when reading its results:
 
 - *Scope*: it walks =collective/hereWeb=, then =pals=, then =collective/induct= (since 2026-11-13),
   each from its own =ftoBranchProc.spcs= --- a stated workaround, because walking from
-  =collective/= does not respect =orderedBranches=. =rpyc= and =hereMail= are not covered (no
-  leaves yet).
+  =collective/= does not respect =orderedBranches=. =rpyc= (=facterPerf= since 2026-12-26,
+  =siteRegistrars= since 2026-12-28), =site/= (=rpyc/siteRegistrars=: before its =collective= leaf;
+  =hereWeb/netbox=) --- to be walked in bisos-pip/cmdb AI-WorkPlan.org 3.2 --- and =hereMail= (no leaves
+  yet) are not covered.
 - *Order*: =branchesOrdered= in each branch's =ftoBranchProc.spcs=. =collective/hereWeb= (today:
   nginx, airflow, kafka, prometheus, grafana, pypiserver, devpi, geneweb, reactPlus,
   gatsbyBxSidebar, csPlayerPerf, csPlayerUi, astroStarter, platform): a new leaf goes after what it
@@ -298,6 +300,58 @@ Under =collective/induct/= (no units; walked last since 2026-11-13), in walk ord
   bisos.av 0.1 on PyPI predates the CBS, so the =cbsSpec= is absolute and the clone (bsip4's
   =bxRepos-gitist.pcs=) must be installed; a bootstrap once a release carries it. Planted 2026-12-24.
 
+Under =collective/rpyc/= (a PyCS RPyC performer as a systemd unit; not walked yet):
+
+| Capability     | Gate      | Real home    | Notes                                                  |
+|----------------+-----------+--------------+--------------------------------------------------------|
+| facterPerf     | available | each machine | facter's performer, =svcFacter= on =127.0.0.1:23005=     |
+| siteRegistrars | available | each machine | the invokers of the site's registrar (see =site/rpyc/=) |
+
+- *facterPerf* --- =/bisos/git/bxRepos/bisos-pip/facter/py3/bin/facter-cbs.pcs=, of type =systemd=:
+  =facter-sbom.pcs= (apt facter), then =facter-assemble.cs -i fullUpdate= (the performer's SAP, perfName
+  =me=, and the invoker's, perfName =here=), then the unit =facter= (=facter-roPerf-sysd.pcs=, as root).
+  Its =verifySpec= is =facter-assemble.cs -i verify= (the unit active, the performer on loopback only, a
+  remote =factName=). The performer listens on loopback unless its SAP says otherwise (=accessControl=
+  =open=), and performs only facter's own commands. No bootstrap: bisos.facter 1.34 on PyPI predates the
+  CBS, so the =cbsSpec= is absolute and the clone must be installed. Planted 2026-12-26, the first
+  =rpyc= leaf; materialized and verified on a dev host the same day. Since 2026-12-28 its =verifySpec=
+  takes =--materializer={materializer}=, and the performer's binding comes from
+  =cbaMaterializer.rpycPerfBinding= (the Materializer: one CBS, a variant per branch of the tree).
+- *siteRegistrars* (=collective=) ---
+  =/bisos/git/bxRepos/bisos-pip/siteRegistrars/py3/bin/siteRegistrars-cbs.pcs=, the same CBS as the
+  =site= leaf below; from =collective= of type =induct=: the invokers' SAP, at the registrar's address
+  from the site's =registrars/*/inv.fps=; on Generic-Public also =selfRegister=.
+
+Under =site/rpyc/= (the site realm in the platform's own tree; not walked yet):
+
+| Capability     | Gate      | Real home            | Notes                                         |
+|----------------+-----------+----------------------+-----------------------------------------------|
+| siteRegistrars | available | the site's registrar | =svcSiteRegistrars= on =127.0.0.1:23004= here |
+
+- *siteRegistrars* (=site=) --- the performer: =siteRegistrars-assemble.cs= makes its SAP, then the unit
+  =siteRegistrars= (=siteRegistrars-roPerf-sysd.pcs=). On a sited platform only the site's registrar
+  platform enables it. On Generic-Public both leaves are enabled: =/bisos/site= is =bro_rawBisosSite=, a
+  dummy site whose registrar is this platform, with its store =bro_rawBisosSiteRegistrars= (updates
+  ignored by git), so the platform registers its box and container with itself --- the sited path, tested
+  on one machine. =verifySpec=: =siteRegistrars-assemble.cs --materializer={materializer} -i verify=.
+  Planted 2026-12-28 (bisos-pip/siteRegistrars AI-WorkPlan.org 2.1), materialized and verified on a dev
+  host the same day.
+
+Under =site/hereWeb/= (a site's web services, in the platform's own tree; not walked yet):
+
+| Capability | Gate      | Real home             | Notes                                              |
+|------------+-----------+-----------------------+----------------------------------------------------|
+| netbox     | available | one platform per site | NetBox at =netbox.internal=: the CMDB's projection |
+
+- *netbox* --- =/bisos/git/bxRepos/bisos-pip/netbox/py3/bin/netbox-cbs.pcs= (materializers: =site=), of
+  type =systemd=: =netboxCbs-sbom.pcs= (Redis from apt, the account, the role and database in
+  bisos.postgres's server, NetBox 4.7.8 from PyPI hash-pinned in =/bisos/venv/py3/isolated/netbox=, the
+  config, =netbox upgrade=, the admin), then =netbox-assemble.cs= (dns, vhost), then the units =netbox=
+  (gunicorn) and =netbox-rq=. Login =admin / netbox=. Needs =postgres= first. Its =verifySpec= is
+  =netboxAdmin.cs -i driftCheck=. In BISOS it is the read-only projection of the CMDB, fed by
+  bisos.cmdb from siteRegistrars and facter (bisos-pip/cmdb AI-WorkPlan.org). Planted 2026-12-28
+  (bisos-pip/netbox AI-WorkPlan.org 2.7).
+
 ** Packaged, to Be Planted
 
 | Capability | =.internal=     | Intended gate | Real home    | Usage side |
@@ -311,8 +365,8 @@ Under =collective/induct/= (no units; walked last since 2026-11-13), in walk ord
 
 ** Declared, Not Yet Specified
 
-Leaf directories with a (blank) =README.org= and no =cbmProc.spcs=: =rpyc/facterPerf=,
-=hereMail/residentMta=.
+Leaf directories with a (blank) =README.org= and no =cbmProc.spcs=: =hereMail/residentMta=
+(=rpyc/facterPerf= until 2026-12-26).
 
 * Measured Footprints
 

@@ -26,6 +26,11 @@ Note to a fresh Claude: this file is intentionally sparse at project start.
 Fill in the sections below when asked to update, following the structure provided.
 
 * Current State
+- 2026-12-26/28 (from a bisos-pip/av session): =rawBisosCBMs/README.org= has the new
+  leaves: =collective/rpyc/= (facterPerf, siteRegistrars), =site/rpyc/siteRegistrars= and
+  =site/hereWeb/netbox=, the dummy site (=bro_rawBisosSite=) for Generic-Public regression, and the
+  walk-scope line (=rpyc= and =site/= not walked yet: bisos-pip/cmdb AI-WorkPlan.org 3.2). Records:
+  bisos-pip/facter 2.4, 2.5; bisos-pip/siteRegistrars 2.1; bisos-pip/netbox 2.7.
 - 2026-11-26 (from a bisos-pip/b session): every =<name>.here= in this repo is now =<name>.internal=
   (=.here= is an https-only gTLD in Chrome; bisos-pip/banna AI-WorkPlan.org Stage 4, banna's
   =tcpPorts.hereFqdn=). Text renamed, not tested here; AI-WorkPlan.org keeps =.here= as history.

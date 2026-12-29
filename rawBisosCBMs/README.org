@@ -195,8 +195,8 @@ Current properties of the walk, to know when reading its results:
   each from its own =ftoBranchProc.spcs= --- a stated workaround, because walking from
   =collective/= does not respect =orderedBranches=. =rpyc= (=facterPerf= since 2026-12-26,
   =siteRegistrars= since 2026-12-28), =site/= (=rpyc/siteRegistrars=: before its =collective= leaf;
-  =hereWeb/netbox=) --- to be walked in bisos-pip/cmdb AI-WorkPlan.org 3.2 --- and =hereMail= (no leaves
-  yet) are not covered.
+  =hereWeb/netbox=) --- to be walked in bisos-pip/cmdb AI-WorkPlan.org 3.2 ---, =platform/= (since
+  2026-12-29: =virt/sysd/dockerProc=) and =hereMail= (no leaves yet) are not covered.
 - *Order*: =branchesOrdered= in each branch's =ftoBranchProc.spcs=. =collective/hereWeb= (today:
   nginx, airflow, kafka, prometheus, grafana, pypiserver, devpi, geneweb, reactPlus,
   gatsbyBxSidebar, csPlayerPerf, csPlayerUi, astroStarter, platform): a new leaf goes after what it
@@ -352,6 +352,32 @@ Under =site/hereWeb/= (a site's web services, in the platform's own tree; not wa
   bisos.cmdb from siteRegistrars and facter (bisos-pip/cmdb AI-WorkPlan.org). Planted 2026-12-28
   (bisos-pip/netbox AI-WorkPlan.org 2.7).
 
+Under =platform/virt/sysd/= (the platform realm; the sub-realm =virt=, what makes the platform an enclosure
+of others; the machinery =sysd=; not walked yet):
+
+| Capability | Gate      | Real home               | Notes                                   |
+|------------+-----------+-------------------------+-----------------------------------------|
+| dockerProc | available | each box or guest       | Docker and Podman; never in a container |
+| kvm        | available | each box hosting guests | bisos.kvm; =pure= and =host.kvm= only   |
+
+- *dockerProc* --- =/bisos/git/bxRepos/bisos-pip/dockerProc/py3/bin/dockerProc-cbs.pcs=, of type =systemd=,
+  qualified on the PlatformModels =pure=, =host.*=, =guest.*= (=cba_seed.setup(platformModels=)=: in a
+  container it reports CapabilityDisqualified before installing anything): =dockerProcCbs-sbom.pcs=
+  (=dockerProc-sbom.pcs=, Docker from Docker's apt repository; =podman-sbom.pcs=, Podman rootless), then
+  =dockerProc-assemble.cs -i fullUpdate= (the programs), then the pkgd units =containerd=, =docker.socket=,
+  =docker= (enabled and started; their files come with the packages). Its =verifySpec= is
+  =dockerProc-assemble.cs -i fullVerify=. The user is not put in the =docker= group. No bootstrap: the
+  release on PyPI predates the CBS, so the =cbsSpec= is absolute. Planted 2026-12-29 (bisos-pip/dockerProc
+  AI-WorkPlan.org 12.1); disqualified here (a docker container), not yet materialized on a box or guest.
+- *kvm* --- =/bisos/git/bxRepos/bisos-pip/kvm/py3/bin/kvm-cbs.pcs=, of type =systemd=, qualified on =pure= and
+  =host.kvm= only (bare metal): =kvm-sbom.pcs= (qemu-system-x86, qemu-utils, libvirt-daemon-system,
+  libvirt-clients, bridge-utils, virtinst, virt-manager, libguestfs-tools, ovmf; from bsip's =lcaKvmBinsPrep.sh=),
+  then =kvm-assemble.cs -i fullUpdate= (the programs; libvirt's default network set to autostart), then the pkgd
+  units =libvirtd.socket= and =libvirtd.service=. Its =verifySpec= is =kvm-assemble.cs -i fullVerify= (vmx/svm,
+  =/dev/kvm=, the programs, the units, =sudo virsh=, the network). The groups =libvirt= and =kvm= are not set.
+  No bootstrap: bisos.kvm is not on PyPI, so the =cbsSpec= is absolute. Planted 2026-12-29 (bisos-pip/kvm
+  AI-WorkPlan.org 2.1); disqualified here, not yet materialized on a box.
+
 ** Packaged, to Be Planted
 
 | Capability | =.internal=     | Intended gate | Real home    | Usage side |
@@ -394,7 +420,8 @@ Airflow's load is 129 task processes under =parallelism = 128=. GitLab was not m
    sources, =<name>Info.py=, the sboms, units, vhost, CBS, admin CS, =verify.sh=.
 2. Decide its minimal configuration for the rawBisosCbm set, and whether it is typically run in a
    dedicated VM.
-3. Plant its leaf in =bro_rawBisos=, at =bro_rawBisosPlatform/sys/cbm/<realm>/<type>/<name>/=:
+3. Plant its leaf in =bro_rawBisos=, at =bro_rawBisosPlatform/sys/cbm/<realm>[/<subRealm>...]/<machinery>/<name>/=
+   (machinery: =induct= has no units, =sysd= runs units, =hereWeb=, =hereMail=, =rpyc=):
    =cbmProc.spcs= pointing at its CBS, =cbmProc.control=, and a =cbmBootstrap-sbom.pcs= when the CBS
    needs packages the platform does not install (the =cbm-authorship= skill).
 4. Set the gate: =enabled= to join the rawBisosCbm set, =available= to be planted only.

@@ -15,8 +15,8 @@ ends where this one starts: with a Raw-BISOS platform in place.
 * Table of Contents     :TOC:
 - [[#the-layering][The Layering]]
   - [[#1-the-raw-bisos-platform][1. The Raw-BISOS Platform]]
-  - [[#2-generic-cbm-pip-packages-----the-base-layer][2. Generic CBM pip Packages]]
-  - [[#3-niching-and-capabilitybpos-----real-servers-later][3. Niching and CapabilityBPOs]]
+  - [[#2-generic-cbm-pip-packages-----the-base-layer][2. Generic CBM pip Packages --- the Base Layer]]
+  - [[#3-niching-and-capabilitybpos-----real-servers-later][3. Niching and CapabilityBPOs --- Real Servers (later)]]
   - [[#where-a-cbm-runs-for-real][Where a CBM Runs for Real]]
 - [[#what-a-cbm-is][What a CBM Is]]
 - [[#the-internal-convention][The =.internal= Convention]]
@@ -185,18 +185,24 @@ ftoBranchProc.spcs -i fto_forwardToLeaves --cmndName=cbm_materialize
 Each leaf's =cbm_materialize= checks its gate; an =enabled= leaf subprocess-invokes its CBS with
 =cbs_materialize= (sboms, units, assembly) and appends the outcome to its =cbmProc.status=. The
 enabled leaves planted in =bro_rawBisos= are therefore exactly what a rawBisosCbm materialization
-brings up, and the same set on every raw platform. Each base package is idempotent and checks its
+brings up, and the same set on every raw platform.
+=bro_rawBisosPlatform= is the CBM tree of regression testing (CI/CD): everything is to be tested there.
+Each platform has its own CBM tree; the current platform is /the system/, and a leaf's gate (=available=,
+=enabled=, =disabled=) is the system's control. Each base package is idempotent and checks its
 own installation (=driftCheck=, =py3/tests/verify.sh=), so a materialization run is a regression
 test of the whole base layer.
 
 Current properties of the walk, to know when reading its results:
 
-- *Scope*: it walks =collective/hereWeb=, then =pals=, then =collective/induct= (since 2026-11-13),
-  each from its own =ftoBranchProc.spcs= --- a stated workaround, because walking from
-  =collective/= does not respect =orderedBranches=. =rpyc= (=facterPerf= since 2026-12-26,
-  =siteRegistrars= since 2026-12-28), =site/= (=rpyc/siteRegistrars=: before its =collective= leaf;
-  =hereWeb/netbox=) --- to be walked in bisos-pip/cmdb AI-WorkPlan.org 3.2 ---, =platform/= (since
-  2026-12-29: =virt/sysd/dockerProc=) and =hereMail= (no leaves yet) are not covered.
+- *Scope*: =sysCbmManage.cs -i fullyMaterialize= walks =collective/induct=, then =collective/sysd=
+  (postgres, the server of airflow and netbox), then =collective/hereWeb=,
+  then =pals=, then (since 2026-12-29, bisos-pip/cmdb AI-WorkPlan.org 3.2) =site/= (=rpyc=: the site's
+  performers, then =hereWeb=: netbox), =collective/rpyc= (facterPerf, then the invokers of
+  siteRegistrars: after the site's performers), and =platform/= (=virt/sysd=: dockerProc, kvm; then
+  =virt/induct=: containerImages), each from its own =ftoBranchProc.spcs= --- a stated workaround,
+  because walking from =collective/= does not respect =orderedBranches=. =fullyVerify= walks the same
+  roots. =hereMail= (no leaves yet) is not covered. A leaf whose CBS does not qualify on the system's
+  PlatformModel reports CapabilityDisqualified and installs nothing.
 - *Order*: =branchesOrdered= in each branch's =ftoBranchProc.spcs=. =collective/hereWeb= (today:
   nginx, airflow, kafka, prometheus, grafana, pypiserver, devpi, geneweb, reactPlus,
   gatsbyBxSidebar, csPlayerPerf, csPlayerUi, astroStarter, platform): a new leaf goes after what it
@@ -213,13 +219,27 @@ not materialized automatically). Real home: where it runs at real scale.
 
 ** Planted in bro_rawBisos
 
+Under =collective/sysd/= (services every machine runs that are not web services of their own; walked
+after =collective/induct=, before =collective/hereWeb=):
+
+| Capability | Gate    | Real home    | Notes                                        |
+|------------+---------+--------------+----------------------------------------------|
+| postgres   | enabled | raw platform | the one PostgreSQL server: airflow, netbox   |
+
+- *postgres* --- =postgres-cbs.pcs=, on PATH from bisos.postgres (=cbmBootstrap-sbom.pcs=:
+  =pp("bisos.postgres")=), of type =systemd=: =postgres-sbom.pcs= (postgresql, libpq-dev; the cluster
+  started, =max_connections= at least 200; the database clients), then Debian's =postgresql.service= as a
+  pkgd unit. Its =verifySpec= is =postgresAdmin.cs -i verify=. Its tenants add only their role and
+  database: airflow (=airflowPostgresSetup=, which no longer installs the server) and netbox
+  (=netboxDbSetup=). Planted 2026-12-29 (bisos-pip/postgres AI-WorkPlan.org 1.4).
+
 All under =collective/hereWeb/=, in walk order; all enabled. =http://platform.internal= shows this
 table live from the tree (gate, last outcome, what each =.internal= answers) as of its last build.
 
 | Capability      | Gate    | =.internal=             | Real home    | Usage side, notes                  |
 |-----------------+---------+---------------------+--------------+------------------------------------|
 | nginx           | enabled | ---                 | raw platform | every vhost needs it; first        |
-| airflow         | enabled | airflow.internal        | dedicated VM | real use; 4 units + PostgreSQL     |
+| airflow         | enabled | airflow.internal        | dedicated VM | real use; 4 units; uses postgres   |
 | kafka           | enabled | kafka.internal          | dedicated VM | librdkafka (Kerberos)              |
 | prometheus      | enabled | prometheus.internal     | raw platform | promtool                           |
 | grafana         | enabled | grafana.internal        | raw platform | gcx                                |
@@ -280,8 +300,8 @@ Under =collective/induct/= (no units; walked last since 2026-11-13), in walk ord
 | lcntMultiMedia    | enabled   | raw platform | reveal.js, video; a box adds v4l2loopback   |
 | emacsSrcBuild     | enabled   | raw platform | Emacs 31 from source, the default =emacs=   |
 | bleeBuild         | enabled   | raw platform | Blee (doom-blee3) for Emacs 31              |
-| vscodeClaude      | available | each desktop | per user: run as the VS Code user, not root |
-| av                | available | each desktop | PDF, image, audio, video dispensers         |
+| vscodeClaude      | enabled   | each desktop | per user: run as the VS Code user, not root |
+| av                | enabled   | each desktop | PDF, image, audio, video dispensers         |
 
 - *pltfrmDevelBecome*, *emacsSrcBuild*, *bleeBuild* ---
   =/bisos/git/bxRepos/bisos-pip/capSpecs/py3/bin/=. emacsSrcBuild and bleeBuild point to the
@@ -300,12 +320,12 @@ Under =collective/induct/= (no units; walked last since 2026-11-13), in walk ord
   bisos.av 0.1 on PyPI predates the CBS, so the =cbsSpec= is absolute and the clone (bsip4's
   =bxRepos-gitist.pcs=) must be installed; a bootstrap once a release carries it. Planted 2026-12-24.
 
-Under =collective/rpyc/= (a PyCS RPyC performer as a systemd unit; not walked yet):
+Under =collective/rpyc/= (a PyCS RPyC performer as a systemd unit):
 
 | Capability     | Gate      | Real home    | Notes                                                  |
 |----------------+-----------+--------------+--------------------------------------------------------|
-| facterPerf     | available | each machine | facter's performer, =svcFacter= on =127.0.0.1:23005=     |
-| siteRegistrars | available | each machine | the invokers of the site's registrar (see =site/rpyc/=) |
+| facterPerf     | enabled   | each machine | facter's performer, =svcFacter= on =127.0.0.1:23005=     |
+| siteRegistrars | enabled   | each machine | the invokers of the site's registrar (see =site/rpyc/=) |
 
 - *facterPerf* --- =/bisos/git/bxRepos/bisos-pip/facter/py3/bin/facter-cbs.pcs=, of type =systemd=:
   =facter-sbom.pcs= (apt facter), then =facter-assemble.cs -i fullUpdate= (the performer's SAP, perfName
@@ -322,11 +342,11 @@ Under =collective/rpyc/= (a PyCS RPyC performer as a systemd unit; not walked ye
   =site= leaf below; from =collective= of type =induct=: the invokers' SAP, at the registrar's address
   from the site's =registrars/*/inv.fps=; on Generic-Public also =selfRegister=.
 
-Under =site/rpyc/= (the site realm in the platform's own tree; not walked yet):
+Under =site/rpyc/= (the site realm in the platform's own tree):
 
 | Capability     | Gate      | Real home            | Notes                                         |
 |----------------+-----------+----------------------+-----------------------------------------------|
-| siteRegistrars | available | the site's registrar | =svcSiteRegistrars= on =127.0.0.1:23004= here |
+| siteRegistrars | enabled   | the site's registrar | =svcSiteRegistrars= on =127.0.0.1:23004= here |
 
 - *siteRegistrars* (=site=) --- the performer: =siteRegistrars-assemble.cs= makes its SAP, then the unit
   =siteRegistrars= (=siteRegistrars-roPerf-sysd.pcs=). On a sited platform only the site's registrar
@@ -337,11 +357,11 @@ Under =site/rpyc/= (the site realm in the platform's own tree; not walked yet):
   Planted 2026-12-28 (bisos-pip/siteRegistrars AI-WorkPlan.org 2.1), materialized and verified on a dev
   host the same day.
 
-Under =site/hereWeb/= (a site's web services, in the platform's own tree; not walked yet):
+Under =site/hereWeb/= (a site's web services, in the platform's own tree):
 
 | Capability | Gate      | Real home             | Notes                                              |
 |------------+-----------+-----------------------+----------------------------------------------------|
-| netbox     | available | one platform per site | NetBox at =netbox.internal=: the CMDB's projection |
+| netbox     | enabled   | one platform per site | NetBox at =netbox.internal=: the CMDB's projection |
 
 - *netbox* --- =/bisos/git/bxRepos/bisos-pip/netbox/py3/bin/netbox-cbs.pcs= (materializers: =site=), of
   type =systemd=: =netboxCbs-sbom.pcs= (Redis from apt, the account, the role and database in
@@ -350,33 +370,52 @@ Under =site/hereWeb/= (a site's web services, in the platform's own tree; not wa
   (gunicorn) and =netbox-rq=. Login =admin / netbox=. Needs =postgres= first. Its =verifySpec= is
   =netboxAdmin.cs -i driftCheck=. In BISOS it is the read-only projection of the CMDB, fed by
   bisos.cmdb from siteRegistrars and facter (bisos-pip/cmdb AI-WorkPlan.org). Planted 2026-12-28
-  (bisos-pip/netbox AI-WorkPlan.org 2.7).
+  (bisos-pip/netbox AI-WorkPlan.org 2.7). Enabled 2026-12-29, with its server =collective/sysd/postgres=.
 
 Under =platform/virt/sysd/= (the platform realm; the sub-realm =virt=, what makes the platform an enclosure
-of others; the machinery =sysd=; not walked yet):
+of others; the machinery =sysd=):
 
 | Capability | Gate      | Real home               | Notes                                   |
 |------------+-----------+-------------------------+-----------------------------------------|
-| dockerProc | available | each box or guest       | Docker and Podman; never in a container |
-| kvm        | available | each box hosting guests | bisos.kvm; =pure= and =host.kvm= only   |
+| dockerProc | enabled   | each box or guest       | Docker and Podman; never in a container |
+| kvm        | enabled   | each box hosting guests | bisos.kvm; =pure= and =host.kvm= only   |
 
-- *dockerProc* --- =/bisos/git/bxRepos/bisos-pip/dockerProc/py3/bin/dockerProc-cbs.pcs=, of type =systemd=,
-  qualified on the PlatformModels =pure=, =host.*=, =guest.*= (=cba_seed.setup(platformModels=)=: in a
-  container it reports CapabilityDisqualified before installing anything): =dockerProcCbs-sbom.pcs=
-  (=dockerProc-sbom.pcs=, Docker from Docker's apt repository; =podman-sbom.pcs=, Podman rootless), then
-  =dockerProc-assemble.cs -i fullUpdate= (the programs), then the pkgd units =containerd=, =docker.socket=,
-  =docker= (enabled and started; their files come with the packages). Its =verifySpec= is
-  =dockerProc-assemble.cs -i fullVerify=. The user is not put in the =docker= group. No bootstrap: the
-  release on PyPI predates the CBS, so the =cbsSpec= is absolute. Planted 2026-12-29 (bisos-pip/dockerProc
-  AI-WorkPlan.org 12.1); disqualified here (a docker container), not yet materialized on a box or guest.
-- *kvm* --- =/bisos/git/bxRepos/bisos-pip/kvm/py3/bin/kvm-cbs.pcs=, of type =systemd=, qualified on =pure= and
-  =host.kvm= only (bare metal): =kvm-sbom.pcs= (qemu-system-x86, qemu-utils, libvirt-daemon-system,
-  libvirt-clients, bridge-utils, virtinst, virt-manager, libguestfs-tools, ovmf; from bsip's =lcaKvmBinsPrep.sh=),
-  then =kvm-assemble.cs -i fullUpdate= (the programs; libvirt's default network set to autostart), then the pkgd
-  units =libvirtd.socket= and =libvirtd.service=. Its =verifySpec= is =kvm-assemble.cs -i fullVerify= (vmx/svm,
-  =/dev/kvm=, the programs, the units, =sudo virsh=, the network). The groups =libvirt= and =kvm= are not set.
-  No bootstrap: bisos.kvm is not on PyPI, so the =cbsSpec= is absolute. Planted 2026-12-29 (bisos-pip/kvm
+- *dockerProc* --- =/bisos/git/bxRepos/bisos-pip/dockerProc/py3/bin/dockerProc-cbs.pcs=, of type
+  =systemd=, qualified on the PlatformModels =pure=, =host.*=, =guest.*=
+  (=cba_seed.setup(platformModels=)=: in a container it reports CapabilityDisqualified before installing
+  anything): =dockerProcCbs-sbom.pcs= (=dockerProc-sbom.pcs=, Docker from Docker's apt repository;
+  =podman-sbom.pcs=, Podman rootless), then =dockerProc-assemble.cs -i fullUpdate= (the programs), then
+  the pkgd units =containerd=, =docker.socket=, =docker= (enabled and started; their files come with the
+  packages). Its =verifySpec= is =dockerProc-assemble.cs -i fullVerify=. bisos and bystar are put in
+  =docker= (bisos.banna =platformAccts=). No bootstrap: the release on PyPI predates the CBS, so the
+  =cbsSpec= is absolute. Planted 2026-12-29 (bisos-pip/dockerProc AI-WorkPlan.org 12.1); disqualified
+  here (a docker container), not yet materialized on a box or guest.
+- *kvm* --- =/bisos/git/bxRepos/bisos-pip/kvm/py3/bin/kvm-cbs.pcs=, of type =systemd=, qualified on
+  =pure= and =host.kvm= only (bare metal): =kvm-sbom.pcs= (qemu-system-x86, qemu-utils,
+  libvirt-daemon-system, libvirt-clients, bridge-utils, virtinst, virt-manager, libguestfs-tools, ovmf;
+  from bsip's =lcaKvmBinsPrep.sh=), then =kvm-assemble.cs -i fullUpdate= (the programs; libvirt's default
+  network set to autostart), then the pkgd units =libvirtd.socket= and =libvirtd.service=. Its
+  =verifySpec= is =kvm-assemble.cs -i fullVerify= (vmx/svm, =/dev/kvm=, the programs, the units, the
+  groups, =sudo virsh=, the network). bisos and bystar are put in =libvirt= and =kvm=. No bootstrap:
+  bisos.kvm is not on PyPI, so the =cbsSpec= is absolute. Planted 2026-12-29 (bisos-pip/kvm
   AI-WorkPlan.org 2.1); disqualified here, not yet materialized on a box.
+
+Under =platform/virt/induct/= (the machinery =induct=: no units; walked after =virt/sysd/=):
+
+| Capability      | Gate        | Real home         | Notes                                             |
+|-----------------+-------------+-------------------+---------------------------------------------------|
+| containerImages | available   | each box or guest | bro_dockerfiles' images, built by =bisos=           |
+| kvmImages       | placeholder | each kvm Host     | no =cbmProc.spcs= yet: vagrant and packer to decide |
+
+- *containerImages* --- =/bisos/git/bxRepos/bisos-pip/dockerProc/py3/bin/containerImages-cbs.pcs=, of
+  type =induct=, no sbom (it needs =virt/sysd/dockerProc=), qualified on dockerProc's PlatformModels:
+  =containerImages-assemble.cs -i fullUpdate= refuses unless run as =bisos= with docker and podman
+  usable, then walks bro_dockerfiles' =debian/13= (=fto_prepare=, with the layer cache; =imagesRebuild=
+  without it) and checks every image. Its =verifySpec= is =containerImages-assemble.cs -i fullVerify=.
+  With it, =rawBuildContainer.cs= finds its images. Absolute =cbsSpec=, no bootstrap. Planted 2026-12-29
+  (bisos-pip/dockerProc AI-WorkPlan.org 12.3); disqualified here, not yet materialized on a box. Stays
+  =available= for now: the full walk runs as =bystar=, and it builds as =bisos= (to revisit).
+- *kvmImages* --- a directory with a README only (bisos-pip/kvm AI-WorkPlan.org Stage 3).
 
 ** Packaged, to Be Planted
 

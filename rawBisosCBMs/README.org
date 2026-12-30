@@ -173,13 +173,14 @@ Platform regression is =raw-bisos.sh=. *CBM regression is managed by =bisos.capa
 sysCbmManage.cs -i fullyMaterialize
 #+end_src
 
-Its =cbmDispatch= walks the platform's CBM tree with the =bisos.fileObj= walker and forwards to
-every leaf, first =cbm_status=, then =cbm_materialize=:
+Its =cbmDispatch= runs the walk order stated at the top of the platform's CBM tree,
+=sys/cbm/cbmWalkOrder.spcs=: each entry in order (a branch, walked with the =bisos.fileObj= walker, or
+one leaf), first =cbm_status=, then =cbm_materialize=:
 
 #+begin_example
-cd /bisos/platform/sys/cbm/collective/hereWeb
-ftoBranchProc.spcs -i fto_forwardToLeaves --cmndName=cbm_status
-ftoBranchProc.spcs -i fto_forwardToLeaves --cmndName=cbm_materialize
+cd /bisos/platform/sys/cbm
+./cbmWalkOrder.spcs -i walkOrder_list           # the order, and what each entry is here
+./cbmWalkOrder.spcs -i walkOrder_materialize    # what cbmDispatch runs
 #+end_example
 
 Each leaf's =cbm_materialize= checks its gate; an =enabled= leaf subprocess-invokes its CBS with
@@ -194,20 +195,23 @@ test of the whole base layer.
 
 Current properties of the walk, to know when reading its results:
 
-- *Scope*: =sysCbmManage.cs -i fullyMaterialize= walks =collective/induct=, then =collective/sysd=
-  (postgres, the server of airflow and netbox), then =collective/hereWeb=,
-  then =pals=, then (since 2026-12-29, bisos-pip/cmdb AI-WorkPlan.org 3.2) =site/= (=rpyc=: the site's
-  performers, then =hereWeb=: netbox), =collective/rpyc= (facterPerf, facterInv, then siteRegistrarsInv:
-  after the site's performers), and =platform/= (=virt/sysd=: dockerProc, kvm; then
-  =virt/induct=: containerImages), each from its own =ftoBranchProc.spcs= --- a stated workaround,
-  because walking from =collective/= does not respect =orderedBranches=. =fullyVerify= walks the same
-  roots. =hereMail= (no leaves yet) is not covered. A leaf whose CBS does not qualify on the system's
+- *Scope and order*: the entries of =sys/cbm/cbmWalkOrder.spcs= (since 2026-12-30, bisos-pip/capability
+  AI-WorkPlan.org 7.1). The tree reflects customization domains; the order, run-time dependencies, and
+  branches and leaves repeat in it as needed. Today: =collective/induct=, =collective/sysd= (postgres,
+  the server of airflow and netbox), =collective/hereWeb=, =pals=, =site/rpyc= (the site's performers),
+  =collective/rpyc= (facterPerf, facterInv, siteRegistrarsInv: after the site's performers),
+  =site/hereWeb= (netbox), =site/induct/cmdb= (the CMDB sync into NetBox), and
+  =platform= (=virt/sysd=: dockerProc, kvm; then =virt/induct=: containerImages, kvmImages); after
+  =fullyVerify=,
+  its =afterVerify= entry builds =collective/hereWeb/platform= again. An entry absent here is skipped.
+  =fullyVerify= verifies every leaf the order reaches, once. =devel/=, =other/=, =user/= and =hereMail=
+  (no leaves yet) are not in it. A leaf whose CBS does not qualify on the system's
   PlatformModel (or the branch it is materialized from) is skipped: its =cbmProc.status= says
   =disqualified: <why>=, and =fullyVerify= gives it the verdict =disqualified=, not a fail (since
-  2026-12-30; =cbs_qualify=). =fullyMaterialize= ends with =fullyVerify=, then builds =platform= again.
-- *Order*: =branchesOrdered= in each branch's =ftoBranchProc.spcs=. =collective/hereWeb= (today:
-  nginx, airflow, kafka, prometheus, grafana, pypiserver, devpi, geneweb, reactPlus,
-  gatsbyBxSidebar, csPlayerPerf, csPlayerUi, astroStarter, platform): a new leaf goes after what it
+  2026-12-30; =cbs_qualify=).
+- *Order within an entry*: =branchesOrdered= in each branch's =ftoBranchProc.spcs=.
+  =collective/hereWeb= (today: nginx, airflow, kafka, prometheus, grafana, pypiserver, devpi, geneweb,
+  reactPlus, gatsbyBxSidebar, csPlayerPerf, csPlayerUi, astroStarter, platform): a new leaf goes after what it
   depends on, and before =platform=. =collective/induct= (today: pltfrmDevelBecome, lcntCore, lcntBases,
   lcntMultiMedia, emacsSrcBuild, bleeBuild, vscodeClaude, av).
 - *Exit status is not the verdict*: a failed Cmnd still exits 0 (=g_csMain=), and a group sbom
@@ -221,8 +225,8 @@ not materialized automatically). Real home: where it runs at real scale.
 
 ** Planted in bro_rawBisos
 
-Under =collective/sysd/= (services every machine runs that are not web services of their own; walked
-after =collective/induct=, before =collective/hereWeb=):
+Under =collective/sysd/= (services every machine runs that are not web services of their own; in the
+walk order after =collective/induct=, before =collective/hereWeb=):
 
 | Capability | Gate    | Real home    | Notes                                        |
 |------------+---------+--------------+----------------------------------------------|
@@ -293,7 +297,7 @@ palsLeavesPlant=), which creates a gate as =available= and never overwrites it:
 - *example* --- =pals-cbs.spcs= in =bro_rawBisosPals/bySmb/example/web/astro/cbm/=, a symlink to
   bisos.pals's generic CBS. Enabled 2026-11-16, so every rawBisosCbm materializes a PALS site.
 
-Under =collective/induct/= (no units; walked last since 2026-11-13), in walk order:
+Under =collective/induct/= (no units; first in the walk order), in walk order:
 
 | Capability        | Gate      | Real home    | Notes                                       |
 |-------------------+-----------+--------------+---------------------------------------------|
@@ -385,6 +389,20 @@ Under =site/hereWeb/= (a site's web services, in the platform's own tree):
   Bootstrap =pp("bisos.netbox")= and a basename =cbsSpec= since 2026-12-30; the absolute path before
   failed on a fresh platform (=netboxCbs-sbom.pcs: command not found=).
 
+Under =site/induct/= (no units; last of the site in the walk order, after =site/rpyc=, =collective/rpyc=
+and =site/hereWeb=, which must be running):
+
+| Capability | Gate    | Real home             | Notes                                                  |
+|------------+---------+-----------------------+--------------------------------------------------------|
+| cmdb       | enabled | one platform per site | the site's record (registrar, facter) into NetBox      |
+
+- *cmdb* --- =cmdb-cbs.pcs= (bisos.cmdb, 0.15 and later), of type =induct=, no sbom (pynetbox comes with
+  bisos.cmdb): =cmdb-assemble.cs -i fullUpdate= runs =cmdbNetbox.cs -i netboxSync=, which collects the
+  site's record from the registrar and facter by rpyc and writes it into NetBox as the =cmdb= user (its
+  token from netbox's sbom, =/etc/netbox/cmdb-api-token=), idempotently. =verifySpec=: =cmdb-assemble.cs
+  -i verify= (=netboxDrift=: nothing to change is ok). Bootstrap =pp("bisos.cmdb")=. Planted 2026-12-30
+  (bisos-pip/cmdb AI-WorkPlan.org 2.3), after a deb13 rawBisosCbm left NetBox empty.
+
 Under =platform/virt/sysd/= (the platform realm; the sub-realm =virt=, what makes the platform an enclosure
 of others; the machinery =sysd=):
 
@@ -418,7 +436,7 @@ Under =platform/virt/induct/= (the machinery =induct=: no units; walked after =v
 | Capability      | Gate        | Real home         | Notes                                             |
 |-----------------+-------------+-------------------+---------------------------------------------------|
 | containerImages | available   | each box or guest | bro_dockerfiles' images, built by =bisos=           |
-| kvmImages       | placeholder | each kvm Host     | no =cbmProc.spcs= yet: vagrant and packer to decide |
+| kvmImages       | available   | each box          | bro_vagrantDebianBaseBoxes' boxes, built by =bystar= |
 
 - *containerImages* --- =/bisos/git/bxRepos/bisos-pip/dockerProc/py3/bin/containerImages-cbs.pcs=, of
   type =induct=, no sbom (it needs =virt/sysd/dockerProc=), qualified on dockerProc's PlatformModels:
@@ -428,7 +446,17 @@ Under =platform/virt/induct/= (the machinery =induct=: no units; walked after =v
   With it, =rawBuildContainer.cs= finds its images. Absolute =cbsSpec=, no bootstrap. Planted 2026-12-29
   (bisos-pip/dockerProc AI-WorkPlan.org 12.3); disqualified here, not yet materialized on a box. Stays
   =available= for now: the full walk runs as =bystar=, and it builds as =bisos= (to revisit).
-- *kvmImages* --- a directory with a README only (bisos-pip/kvm AI-WorkPlan.org Stage 3).
+- *kvmImages* --- =kvmImages-cbs.pcs= of bisos.vagrantBaseBoxes, of type =induct=, with the sbom
+  =vagrantBaseBoxes-sbom.pcs= (vagrant and vagrant-libvirt from Debian, packer from HashiCorp's apt
+  repository; it absorbs bsip's =lcaVagrantBinsPrep.sh=), qualified on kvm's PlatformModels (=pure=,
+  =host.kvm=: a box only). =kvmImages-assemble.cs -i fullUpdate= clones bro_vagrantDebianBaseBoxes when
+  it is missing, refuses unless run as =bystar= with the kvm capability, vagrant-libvirt and packer,
+  then builds the UEFI box =bx/debian-13.trixie-amd64/netinst/us= with the current Debian 13 netinst ISO,
+  from a copy under =/bisos/var/vagrant/builds=, and adds it to bystar's Vagrant (=boxesRebuild=: again,
+  for a new point release). Its =verifySpec= is =kvmImages-assemble.cs -i fullVerify=. With it,
+  =sysCharGuestMaterialize.sh= (=rawBuildGuest.cs=) finds its base box. Bootstrap
+  =pp("bisos.vagrantBaseBoxes")= and basename =cbsSpec=: needs the release after 0.23. Planted 2026-12-30
+  (bisos-pip/vagrantBaseBoxes AI-WorkPlan.org 2.1); disqualified here, not yet built on a box.
 
 ** Packaged, to Be Planted
 
@@ -443,8 +471,22 @@ Under =platform/virt/induct/= (the machinery =induct=: no units; walked after =v
 
 ** Declared, Not Yet Specified
 
-Leaf directories with a (blank) =README.org= and no =cbmProc.spcs=: =hereMail/residentMta=
-(=rpyc/facterPerf= until 2026-12-26).
+Leaf directories with a =README.org= and no =cbmProc.spcs=: =hereMail/residentMta= (blank)
+(=rpyc/facterPerf= until 2026-12-26). Added 2026-12-30, each with a short README:
+
+| Placeholder                         | What                            | Package                 |
+|-------------------------------------+---------------------------------+-------------------------|
+| =site/vm/gitlab=                    | GitLab, in a dedicated VM       | bisos.gitlab (above)    |
+| =site/sysd/dhcpCap=                 | the site's DHCP service         |                         |
+| =site/sysd/dnsCap=                  | the site's DNS service          | bisos.dnsCap exists     |
+| =site/induct/route=                 | the site's routing              |                         |
+| =site/induct/wifiBridge=            | a Wi-Fi bridge into the site    |                         |
+| =collective/hereMail/induct/marmee= | MARMEE: mail sending, mailboxes | bisos.marmee exists     |
+| =house/induct/kodi=                 | Kodi, the house's media center  |                         |
+
+=site/vm/= and =site/sysd/= are new machinery under =site/=, and =house/= a new top-level tree; none
+has a =ftoBranchProc.spcs= yet, and none is in =site/='s =branchesOrdered= or in =cbmWalkOrder.spcs=,
+so no walk reaches them. =hereMail/induct/= nests a machinery under a capability type.
 
 * Measured Footprints
 
@@ -487,8 +529,7 @@ Airflow's load is 129 task processes under =parallelism = 128=. GitLab was not m
 - gitlab's first materialization, in a dedicated VM.
 - Kafka's and Airflow's minimal forms, and whether the generic packages default to minimal
   (kafka's base currently writes =-Xms512m -Xmx1g= and a 512m Kafbat heap).
-- The walk from =collective/= itself (ordering), instead of one call per branch, so that =rpyc=
-  and =hereMail= leaves are covered when they come.
+- =hereMail= in the walk order, when its leaves come.
 - An exit status a regression run can trust (=g_csMain=; =sbomSpecs_fullUpdate=).
 - Layer 3: niching and CapabilityBPOs.
 

@@ -197,12 +197,14 @@ Current properties of the walk, to know when reading its results:
 - *Scope*: =sysCbmManage.cs -i fullyMaterialize= walks =collective/induct=, then =collective/sysd=
   (postgres, the server of airflow and netbox), then =collective/hereWeb=,
   then =pals=, then (since 2026-12-29, bisos-pip/cmdb AI-WorkPlan.org 3.2) =site/= (=rpyc=: the site's
-  performers, then =hereWeb=: netbox), =collective/rpyc= (facterPerf, then the invokers of
-  siteRegistrars: after the site's performers), and =platform/= (=virt/sysd=: dockerProc, kvm; then
+  performers, then =hereWeb=: netbox), =collective/rpyc= (facterPerf, facterInv, then siteRegistrarsInv:
+  after the site's performers), and =platform/= (=virt/sysd=: dockerProc, kvm; then
   =virt/induct=: containerImages), each from its own =ftoBranchProc.spcs= --- a stated workaround,
   because walking from =collective/= does not respect =orderedBranches=. =fullyVerify= walks the same
   roots. =hereMail= (no leaves yet) is not covered. A leaf whose CBS does not qualify on the system's
-  PlatformModel reports CapabilityDisqualified and installs nothing.
+  PlatformModel (or the branch it is materialized from) is skipped: its =cbmProc.status= says
+  =disqualified: <why>=, and =fullyVerify= gives it the verdict =disqualified=, not a fail (since
+  2026-12-30; =cbs_qualify=). =fullyMaterialize= ends with =fullyVerify=, then builds =platform= again.
 - *Order*: =branchesOrdered= in each branch's =ftoBranchProc.spcs=. =collective/hereWeb= (today:
   nginx, airflow, kafka, prometheus, grafana, pypiserver, devpi, geneweb, reactPlus,
   gatsbyBxSidebar, csPlayerPerf, csPlayerUi, astroStarter, platform): a new leaf goes after what it
@@ -233,8 +235,9 @@ after =collective/induct=, before =collective/hereWeb=):
   database: airflow (=airflowPostgresSetup=, which no longer installs the server) and netbox
   (=netboxDbSetup=). Planted 2026-12-29 (bisos-pip/postgres AI-WorkPlan.org 1.4).
 
-All under =collective/hereWeb/=, in walk order; all enabled. =http://platform.internal= shows this
-table live from the tree (gate, last outcome, what each =.internal= answers) as of its last build.
+All under =collective/hereWeb/=, in walk order; all enabled. =http://platform.internal= shows every
+leaf of the tree, all realms and sub-realms (gate, last outcome, what each =.internal= answers, the
+latest =fullyVerify= verdict) as of its last build: the end of the last =fullyMaterialize=.
 
 | Capability      | Gate    | =.internal=             | Real home    | Usage side, notes                  |
 |-----------------+---------+---------------------+--------------+------------------------------------|
@@ -314,48 +317,56 @@ Under =collective/induct/= (no units; walked last since 2026-11-13), in walk ord
   =vscodeClaude-assemble.cs= for the invoking user (pinned extensions, Claude Code's among them; the
   VS Code to Blee link; the Claude Code hooks to Blee); =-i fullCheck= reports them read-only.
   Planted 2026-11-01, the first =induct= leaf with a =cbmProc.spcs=.
-- *av* --- =/bisos/git/bxRepos/bisos-pip/av/py3/bin/av-cbs.pcs=, of type =induct=: =av-sbom.pcs= (vlc,
+- *av* --- =av-cbs.pcs= (bisos.av), of type =induct=: =av-sbom.pcs= (vlc,
   mpv, pdf-presenter-console, impressive, evince, okular, feh), then =av-assemble.cs -i toolchainCheck=
-  (also its =verifySpec=: the programs, and pygame in =/usr/bin/python3= for impressive). No bootstrap:
-  bisos.av 0.1 on PyPI predates the CBS, so the =cbsSpec= is absolute and the clone (bsip4's
-  =bxRepos-gitist.pcs=) must be installed; a bootstrap once a release carries it. Planted 2026-12-24.
+  (also its =verifySpec=: the programs, and pygame in =/usr/bin/python3= for impressive). Bootstrap
+  =pp("bisos.av")= and a basename =cbsSpec= since 2026-12-30 (0.11 carries the CBS); the absolute path
+  before failed on a fresh platform (=av-sbom.pcs: command not found=). Planted 2026-12-24.
 
-Under =collective/rpyc/= (a PyCS RPyC performer as a systemd unit):
+Under =collective/rpyc/= (PyCS RPyC: performers as systemd units, and their invokers). A performer and
+its invokers are two capabilities, =<name>Perf= and =<name>Inv=, each with its own CBS and assemble
+(=<name>Perf-cbs.pcs=, =<name>Perf-assemble.cs=, ...), since 2026-12-30:
 
-| Capability     | Gate      | Real home    | Notes                                                  |
-|----------------+-----------+--------------+--------------------------------------------------------|
-| facterPerf     | enabled   | each machine | facter's performer, =svcFacter= on =127.0.0.1:23005=     |
-| siteRegistrars | enabled   | each machine | the invokers of the site's registrar (see =site/rpyc/=) |
+| Capability        | Gate      | Real home    | Notes                                                    |
+|-------------------+-----------+--------------+----------------------------------------------------------|
+| facterPerf        | enabled   | each machine | facter's performer, =svcFacter= on =127.0.0.1:23005=       |
+| facterInv         | enabled   | each machine | facter's invoker: the performer here as =perfName=here=    |
+| siteRegistrarsInv | enabled   | each machine | the invokers of the site's registrar (=site/rpyc/=)        |
 
-- *facterPerf* --- =/bisos/git/bxRepos/bisos-pip/facter/py3/bin/facter-cbs.pcs=, of type =systemd=:
-  =facter-sbom.pcs= (apt facter), then =facter-assemble.cs -i fullUpdate= (the performer's SAP, perfName
-  =me=, and the invoker's, perfName =here=), then the unit =facter= (=facter-roPerf-sysd.pcs=, as root).
-  Its =verifySpec= is =facter-assemble.cs -i verify= (the unit active, the performer on loopback only, a
-  remote =factName=). The performer listens on loopback unless its SAP says otherwise (=accessControl=
-  =open=), and performs only facter's own commands. No bootstrap: bisos.facter 1.34 on PyPI predates the
-  CBS, so the =cbsSpec= is absolute and the clone must be installed. Planted 2026-12-26, the first
-  =rpyc= leaf; materialized and verified on a dev host the same day. Since 2026-12-28 its =verifySpec=
-  takes =--materializer={materializer}=, and the performer's binding comes from
-  =cbaMaterializer.rpycPerfBinding= (the Materializer: one CBS, a variant per branch of the tree).
-- *siteRegistrars* (=collective=) ---
-  =/bisos/git/bxRepos/bisos-pip/siteRegistrars/py3/bin/siteRegistrars-cbs.pcs=, the same CBS as the
-  =site= leaf below; from =collective= of type =induct=: the invokers' SAP, at the registrar's address
-  from the site's =registrars/*/inv.fps=; on Generic-Public also =selfRegister=.
+- *facterPerf* --- =facterPerf-cbs.pcs= (bisos.facter), of type =systemd=: =facter-sbom.pcs= (apt facter),
+  then =facterPerf-assemble.cs -i fullUpdate= (the performer's SAP, perfName =me=), then the unit =facter=
+  (=facter-roPerf-sysd.pcs=, as root). Its =verifySpec= is =facterPerf-assemble.cs
+  --materializer={materializer} -i verify= (the unit active, the performer on loopback only). The performer
+  listens on loopback unless its SAP says otherwise (=accessControl= =open=), and performs only facter's
+  own commands; its binding comes from =cbaMaterializer.rpycPerfBinding= (materializers =collective= and
+  =site=). Planted 2026-12-26, the first =rpyc= leaf.
+- *facterInv* --- =facterInv-cbs.pcs= (bisos.facter), of type =induct=, no sbom:
+  =facterInv-assemble.cs -i fullUpdate= (the invoker's SAP, perfName =here=). =verifySpec=:
+  =facterInv-assemble.cs -i verify= (a remote =factName= from the performer here). Walked after facterPerf.
+  Planted 2026-12-30, when facter's one CBS was split.
+- *siteRegistrarsInv* --- =siteRegistrarsInv-cbs.pcs= (bisos.siteRegistrars), of type =induct=, materializer
+  =collective= only: the invokers' SAP, at the registrar's address from the site's =registrars/*/inv.fps=;
+  on Generic-Public also =selfRegister=. =verifySpec=: =siteRegistrarsInv-assemble.cs
+  --materializer={materializer} -i verify= (the registrar answers; this box and container are found).
+
+All four rpyc leaves have a bootstrap (=pp("bisos.facter")=, =pp("bisos.siteRegistrars")=) and basename
+=cbsSpec=s: they need releases of both packages that carry the split CBSs.
 
 Under =site/rpyc/= (the site realm in the platform's own tree):
 
-| Capability     | Gate      | Real home            | Notes                                         |
-|----------------+-----------+----------------------+-----------------------------------------------|
-| siteRegistrars | enabled   | the site's registrar | =svcSiteRegistrars= on =127.0.0.1:23004= here |
+| Capability         | Gate      | Real home            | Notes                                         |
+|--------------------+-----------+----------------------+-----------------------------------------------|
+| siteRegistrarsPerf | enabled   | the site's registrar | =svcSiteRegistrars= on =127.0.0.1:23004= here |
 
-- *siteRegistrars* (=site=) --- the performer: =siteRegistrars-assemble.cs= makes its SAP, then the unit
+- *siteRegistrarsPerf* --- =siteRegistrarsPerf-cbs.pcs= (bisos.siteRegistrars), of type =systemd=,
+  materializer =site= only: =siteRegistrarsPerf-assemble.cs= makes the performer's SAP, then the unit
   =siteRegistrars= (=siteRegistrars-roPerf-sysd.pcs=). On a sited platform only the site's registrar
-  platform enables it. On Generic-Public both leaves are enabled: =/bisos/site= is =bro_rawBisosSite=, a
-  dummy site whose registrar is this platform, with its store =bro_rawBisosSiteRegistrars= (updates
-  ignored by git), so the platform registers its box and container with itself --- the sited path, tested
-  on one machine. =verifySpec=: =siteRegistrars-assemble.cs --materializer={materializer} -i verify=.
-  Planted 2026-12-28 (bisos-pip/siteRegistrars AI-WorkPlan.org 2.1), materialized and verified on a dev
-  host the same day.
+  platform enables it. On Generic-Public both siteRegistrars leaves are enabled: =/bisos/site= is
+  =bro_rawBisosSite=, a dummy site whose registrar is this platform, with its store
+  =bro_rawBisosSiteRegistrars= (updates ignored by git), so the platform registers its box and container
+  with itself --- the sited path, tested on one machine. =verifySpec=: =siteRegistrarsPerf-assemble.cs
+  --materializer={materializer} -i verify=. Planted 2026-12-28 as =site/rpyc/siteRegistrars= (one CBS for
+  both sides, by Materializer; bisos-pip/siteRegistrars AI-WorkPlan.org 2.1); split and renamed 2026-12-30.
 
 Under =site/hereWeb/= (a site's web services, in the platform's own tree):
 
@@ -363,7 +374,7 @@ Under =site/hereWeb/= (a site's web services, in the platform's own tree):
 |------------+-----------+-----------------------+----------------------------------------------------|
 | netbox     | enabled   | one platform per site | NetBox at =netbox.internal=: the CMDB's projection |
 
-- *netbox* --- =/bisos/git/bxRepos/bisos-pip/netbox/py3/bin/netbox-cbs.pcs= (materializers: =site=), of
+- *netbox* --- =netbox-cbs.pcs= (bisos.netbox; materializers: =site=), of
   type =systemd=: =netboxCbs-sbom.pcs= (Redis from apt, the account, the role and database in
   bisos.postgres's server, NetBox 4.7.8 from PyPI hash-pinned in =/bisos/venv/py3/isolated/netbox=, the
   config, =netbox upgrade=, the admin), then =netbox-assemble.cs= (dns, vhost), then the units =netbox=
@@ -371,6 +382,8 @@ Under =site/hereWeb/= (a site's web services, in the platform's own tree):
   =netboxAdmin.cs -i driftCheck=. In BISOS it is the read-only projection of the CMDB, fed by
   bisos.cmdb from siteRegistrars and facter (bisos-pip/cmdb AI-WorkPlan.org). Planted 2026-12-28
   (bisos-pip/netbox AI-WorkPlan.org 2.7). Enabled 2026-12-29, with its server =collective/sysd/postgres=.
+  Bootstrap =pp("bisos.netbox")= and a basename =cbsSpec= since 2026-12-30; the absolute path before
+  failed on a fresh platform (=netboxCbs-sbom.pcs: command not found=).
 
 Under =platform/virt/sysd/= (the platform realm; the sub-realm =virt=, what makes the platform an enclosure
 of others; the machinery =sysd=):
@@ -390,15 +403,15 @@ of others; the machinery =sysd=):
   =docker= (bisos.banna =platformAccts=). No bootstrap: the release on PyPI predates the CBS, so the
   =cbsSpec= is absolute. Planted 2026-12-29 (bisos-pip/dockerProc AI-WorkPlan.org 12.1); disqualified
   here (a docker container), not yet materialized on a box or guest.
-- *kvm* --- =/bisos/git/bxRepos/bisos-pip/kvm/py3/bin/kvm-cbs.pcs=, of type =systemd=, qualified on
+- *kvm* --- =kvm-cbs.pcs= (bisos.kvm), of type =systemd=, qualified on
   =pure= and =host.kvm= only (bare metal): =kvm-sbom.pcs= (qemu-system-x86, qemu-utils,
   libvirt-daemon-system, libvirt-clients, bridge-utils, virtinst, virt-manager, libguestfs-tools, ovmf;
   from bsip's =lcaKvmBinsPrep.sh=), then =kvm-assemble.cs -i fullUpdate= (the programs; libvirt's default
   network set to autostart), then the pkgd units =libvirtd.socket= and =libvirtd.service=. Its
   =verifySpec= is =kvm-assemble.cs -i fullVerify= (vmx/svm, =/dev/kvm=, the programs, the units, the
-  groups, =sudo virsh=, the network). bisos and bystar are put in =libvirt= and =kvm=. No bootstrap:
-  bisos.kvm is not on PyPI, so the =cbsSpec= is absolute. Planted 2026-12-29 (bisos-pip/kvm
-  AI-WorkPlan.org 2.1); disqualified here, not yet materialized on a box.
+  groups, =sudo virsh=, the network). bisos and bystar are put in =libvirt= and =kvm=. Bootstrap
+  =pp("bisos.kvm")=, basename =cbsSpec= and =verifySpec= since 2026-12-30 (0.11). Planted 2026-12-29
+  (bisos-pip/kvm AI-WorkPlan.org 2.1); disqualified here, not yet materialized on a box.
 
 Under =platform/virt/induct/= (the machinery =induct=: no units; walked after =virt/sysd/=):
 

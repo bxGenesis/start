@@ -453,10 +453,14 @@ Under =platform/virt/induct/= (the machinery =induct=: no units; walked after =v
   it is missing, refuses unless run as =bystar= with the kvm capability, vagrant-libvirt and packer,
   then builds the UEFI box =bx/debian-13.trixie-amd64/netinst/us= with the current Debian 13 netinst ISO,
   from a copy under =/bisos/var/vagrant/builds=, and adds it to bystar's Vagrant (=boxesRebuild=: again,
-  for a new point release). Its =verifySpec= is =kvmImages-assemble.cs -i fullVerify=. With it,
-  =sysCharGuestMaterialize.sh= (=rawBuildGuest.cs=) finds its base box. Bootstrap
+  for a new point release). Then it boots the box as a VM: =rawBuildGuest.cs= (bisos/raw) makes a new
+  numbered instance of the guest leaf =bro_rawBisos/bro_sysChar_guest_freshDebian13=, reaches it over ssh
+  and shuts it off; it stays defined, so virt-manager lists it --- the regression tree's check of the image.
+  Its =verifySpec= is =kvmImages-assemble.cs -i fullVerify= (requirements, boxes, that guest). With it,
+  =rawBuildGuest.cs= and =sysCharGuestMaterialize.sh= find their base box. Bootstrap
   =pp("bisos.vagrantBaseBoxes")= and basename =cbsSpec=: needs the release after 0.23. Planted 2026-12-30
-  (bisos-pip/vagrantBaseBoxes AI-WorkPlan.org 2.1); disqualified here, not yet built on a box.
+  (bisos-pip/vagrantBaseBoxes AI-WorkPlan.org 2.1); the box was built on a box (2026-12-30); the guest
+  boot (2.2, 2026-12-31) not yet run there.
 
 ** Packaged, to Be Planted
 

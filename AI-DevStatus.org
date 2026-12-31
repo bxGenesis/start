@@ -26,6 +26,10 @@ Note to a fresh Claude: this file is intentionally sparse at project start.
 Fill in the sections below when asked to update, following the structure provided.
 
 * Current State
+- 2026-12-31 (from a bisos-pip/av session): =rawBisosCBMs/README.org='s kvmImages text: after the build it
+  boots the box as a VM (=rawBuildGuest.cs= of bisos/raw, on the guest leaf
+  =bro_rawBisos/bro_sysChar_guest_freshDebian13=), its verify checks that guest, and the box was built on a
+  box (bisos-pip/vagrantBaseBoxes AI-WorkPlan.org 2.2, bisos/raw 3.6).
 - 2026-12-30 (from a bisos-pip/av session): =rawBisosCBMs/README.org= follows the walk order
   (=cbmWalkOrder.spcs=, bisos-pip/capability AI-WorkPlan.org 7.1): "Scope and order" rewritten, the
   =cbmDispatch= example, "Under site/induct/" with cmdb (bisos-pip/cmdb 2.3), "Declared, Not Yet Specified"
